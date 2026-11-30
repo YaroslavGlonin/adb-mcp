@@ -673,7 +673,8 @@ adb-mcp/
 ├── examples/
 │   ├── qa_agent.py         # LLM-агент + Markdown-отчёт
 │   └── sample_qa_report.md # образец отчёта реального прогона
-├── video/                  # GIF живого прогона для README (mp4-запись экрана в .gitignore)
+├── video/                  # ассеты README: GIF живого прогона + скриншоты мини-студии
+│                           # (mp4-запись экрана в .gitignore)
 ├── tests/                  # conftest + fixtures (реалистичные дампы) + 7 файлов тестов
 ├── reports/                # отчёты qa_agent.py и qa_screenshots/ (в .gitignore)
 └── runs/                   # прогоны веб-студии при `--work-dir .` (в .gitignore)
