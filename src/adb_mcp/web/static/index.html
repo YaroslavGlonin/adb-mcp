@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>adb-mcp · мини-студия</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --panel-2: #1e222b;
+    --line: #2a3040;
+    --text: #e8ebf2;
+    --muted: #96a0b4;
+    --accent: #5ad1b3;
+    --accent-2: #6aa6ff;
+    --warn: #f0b429;
+    --err: #ff6b6b;
+    --ok: #57d977;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 ui-sans-serif, "Segoe UI", system-ui, sans-serif;
+  }
+  header {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel);
+    position: sticky; top: 0; z-index: 10;
+  }
+  h1 { font-size: 16px; margin: 0 8px 0 0; letter-spacing: .3px; }
+  h1 span { color: var(--accent); font-weight: 500; }
+  h2 { font-size: 13px; margin: 0 0 8px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+  main { display: grid; grid-template-columns: 320px minmax(320px, 1fr) minmax(360px, 1fr); gap: 12px; padding: 12px; }
+  @media (max-width: 1150px) { main { grid-template-columns: 1fr; } }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  select, input, textarea, button {
+    font: inherit; color: var(--text); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px;
+  }
+  textarea { width: 100%; resize: vertical; min-height: 78px; }
+  input[type=number] { width: 78px; }
+  button { cursor: pointer; }
+  button:hover { border-color: var(--accent-2); }
+  button:disabled { opacity: .45; cursor: default; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px;
+    border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font-size: 12px;
+  }
+  .chip.ok { color: var(--ok); border-color: #27513a; }
+  .chip.err { color: var(--err); border-color: #5b2b2b; }
+  .chip.warn { color: var(--warn); border-color: #5c4a1d; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .chip.ok .dot { background: var(--ok); }
+  .chip.err .dot { background: var(--err); }
+  .chip.warn .dot { background: var(--warn); }
+  #screen-wrap { text-align: center; }
+  #screen {
+    max-width: 296px; max-height: 62vh; border-radius: 8px; border: 1px solid var(--line);
+    background: #000; image-rendering: auto;
+  }
+  pre {
+    margin: 0; padding: 8px; background: #0b0d12; border: 1px solid var(--line); border-radius: 8px;
+    font: 12px/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; white-space: pre-wrap;
+    max-height: 42vh; overflow: auto;
+  }
+  #ui-rows { max-height: 30vh; overflow: auto; margin-top: 8px; }
+  .ui-row {
+    display: flex; gap: 6px; align-items: center; padding: 3px 0; border-bottom: 1px dashed #212633;
+    font: 12px/1.35 ui-monospace, Consolas, monospace;
+  }
+  .ui-row b { color: var(--accent); min-width: 34px; }
+  .ui-row code { color: var(--muted); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .log { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow: auto; }
+  .step { border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; background: var(--panel-2); }
+  .step .head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .step .idx { color: var(--muted); font: 12px ui-monospace, monospace; }
+  .step .tool { font-weight: 600; }
+  .step.bad .tool { color: var(--err); }
+  .step.msg { border-color: #24374f; }
+  .step .args, .step .result { color: var(--muted); font: 12px/1.4 ui-monospace, monospace; margin-top: 4px; word-break: break-word; }
+  .step.bad .result { color: var(--err); }
+  .step img { margin-top: 6px; max-height: 190px; border-radius: 6px; border: 1px solid var(--line); }
+  .thinking { color: var(--accent-2); font-style: italic; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid #212633; }
+  th { color: var(--muted); font-weight: 500; }
+  tr { cursor: pointer; }
+  tr:hover td { background: var(--panel-2); }
+  a { color: var(--accent-2); }
+  .muted { color: var(--muted); }
+  #toast {
+    position: fixed; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 8px;
+    max-width: 380px; z-index: 40;
+  }
+  .toast { padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); }
+  .toast.error { border-color: #5b2b2b; color: var(--err); }
+  .toast.ok { border-color: #27513a; color: var(--ok); }
+  label.check { display: inline-flex; gap: 5px; align-items: center; color: var(--muted); font-size: 13px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>adb-mcp <span>мини-студия</span></h1>
+  <span class="chip" id="health"><i class="dot"></i><span>проверка…</span></span>
+  <select id="device" title="Устройство (пусто — выбрать adb-mcp)"></select>
+  <button id="btn-devices" title="Обновить список устройств">↻ устройства</button>
+  <button id="btn-packages" title="Список разрешённых пакетов">пакеты</button>
+  <span class="chip" id="guardrail"></span>
+  <span class="chip" id="apikey"></span>
+  <span class="chip" id="version"></span>
+</header>
+
+<main>
+  <section>
+    <h2>Экран и руки</h2>
+    <div id="screen-wrap">
+      <img id="screen" alt="экран устройства" title="нажмите, чтобы тапнуть по этим координатам" src="">
+      <div class="row" style="justify-content:center;margin-top:8px">
+        <button id="btn-screen">снять экран</button>
+        <label class="check"><input type="checkbox" id="auto-screen"> авто 2 с</label>
+      </div>
+    </div>
+    <div class="row">
+      <input type="number" id="tap-x" placeholder="x">
+      <input type="number" id="tap-y" placeholder="y">
+      <button id="btn-tap">тап</button>
+    </div>
+    <div class="row" id="keys">
+      <button data-key="BACK">BACK</button>
+      <button data-key="HOME">HOME</button>
+      <button data-key="ENTER">ENTER</button>
+      <button data-key="RECENTS">RECENTS</button>
+      <button data-key="POWER">POWER</button>
+    </div>
+    <div class="row" id="swipes">
+      <button data-swipe="up">скролл вниз</button>
+      <button data-swipe="down">скролл вверх</button>
+      <button data-swipe="left">вправо</button>
+      <button data-swipe="right">влево</button>
+    </div>
+    <div class="row">
+      <input type="text" id="text-input" placeholder="текст (латиница/цифры)" style="flex:1;min-width:150px">
+      <button id="btn-text">ввести</button>
+    </div>
+    <div class="row">
+      <input type="text" id="package" list="packages" placeholder="com.example.app" style="flex:1;min-width:150px">
+      <datalist id="packages"></datalist>
+      <button id="btn-launch">запустить</button>
+      <button id="btn-stop">остановить</button>
+    </div>
+    <p class="hint">Все действия идут через те же <code>AdbTools</code>, что и MCP-тулзы: guardrail
+      <code>--allowed-packages</code> и валидация координат действуют и здесь.</p>
+  </section>
+
+  <section>
+    <h2>UI-дерево</h2>
+    <div class="row">
+      <button id="btn-ui">get_ui_tree</button>
+      <label class="check"><input type="checkbox" id="interactive"> только интерактивные</label>
+      <span class="chip" id="ui-stat"></span>
+    </div>
+    <div id="ui-rows"></div>
+    <pre id="ui-raw" hidden></pre>
+    <p class="hint">Кнопка «тап» тапает по элементу <code>#N</code> — как MCP-тулз <code>tap_element</code>.
+      После любого действия индексы протухают: обновите дерево.</p>
+  </section>
+
+  <section>
+    <h2>QA-агент</h2>
+    <textarea id="scenario" placeholder="Сценарий, напр.: Открой Настройки, найди Display, открой и вернись на домашний экран"></textarea>
+    <div class="row" style="margin-top:8px">
+      <label class="muted">max_steps <input type="number" id="max-steps" min="1" max="60" value="15"></label>
+      <label class="check"><input type="checkbox" id="vision"> снимки экранов агенту</label>
+    </div>
+    <div class="row">
+      <input type="text" id="model" placeholder="model" style="flex:1;min-width:140px">
+      <input type="text" id="base-url" placeholder="OPENAI_BASE_URL" style="flex:1;min-width:170px">
+      <input type="password" id="api-key" placeholder="API key (или из окружения)" style="flex:1;min-width:170px" autocomplete="off">
+    </div>
+    <div class="row">
+      <button id="btn-run">запустить прогон</button>
+      <button id="btn-cancel" disabled>отменить</button>
+      <a id="report-link" hidden>report.md</a>
+      <span class="chip" id="run-state"><i class="dot"></i><span>нет прогона</span></span>
+    </div>
+    <div class="log" id="run-log"></div>
+  </section>
+
+  <section>
+    <h2>Прогоны</h2>
+    <div class="row">
+      <button id="btn-runs">обновить список</button>
+      <span class="muted">клик по строке — открыть шаг за шагом</span>
+    </div>
+    <table id="runs">
+      <thead><tr><th>run_id</th><th>состояние</th><th>шаги</th><th>сценарий</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <p class="hint">Прогоны лежат в <code>runs/&lt;run_id&gt;/</code>: <code>run.json</code>,
+      <code>steps.jsonl</code>, <code>screenshots/</code>, <code>report.md</code>.
+      API-ключ туда не пишется. docs: <a href="/api/docs">/api/docs</a></p>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const state = {
+  device: "",
+  config: null,
+  screen: { w: 0, h: 0 },
+  runId: null,
+  source: null,
+  seen: new Set(),
+  autoTimer: null,
+};
+
+function toast(message, kind) {
+  const box = document.createElement("div");
+  box.className = "toast " + (kind || "");
+  box.textContent = message;
+  $("toast").appendChild(box);
+  setTimeout(() => box.remove(), kind === "error" ? 9000 : 4000);
+}
+
+async function api(path, options = {}) {
+  const init = { method: options.method || "GET", headers: {} };
+  if (options.body !== undefined) {
+    init.headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(options.body);
+  }
+  const response = await fetch(path, init);
+  const text = await response.text();
+  let payload = null;
+  try { payload = text ? JSON.parse(text) : null; } catch (e) { payload = { ok: false, error: { message: text.slice(0, 200) } }; }
+  if (!response.ok || (payload && payload.ok === false)) {
+    const error = (payload && payload.error) || { message: "HTTP " + response.status };
+    const hint = error.hint ? " — " + error.hint : "";
+    throw new Error("[" + (error.code || response.status) + "] " + error.message + hint);
+  }
+  return payload ? payload.data : null;
+}
+
+function deviceParam(path) {
+  // сепаратор выбирается по наличию query: "/api/screen" → "?device=", "/api/ui?a=1" → "&device="
+  if (!state.device) return path;
+  const separator = path.indexOf("?") >= 0 ? "&" : "?";
+  return path + separator + "device=" + encodeURIComponent(state.device);
+}
+
+function chip(element, text, kind) {
+  element.className = "chip " + (kind || "");
+  element.innerHTML = '<i class="dot"></i><span></span>';
+  element.querySelector("span").textContent = text;
+}
+
+// --------------------------------------------------------------- устройства
+async function loadHealth() {
+  try {
+    const data = await api("/api/health");
+    if (data.adb_ok) {
+      chip($("health"), "adb: " + data.devices.length + " устр.", "ok");
+    } else {
+      chip($("health"), "adb: " + (data.adb_error ? data.adb_error.code : "ошибка"), "err");
+    }
+    chip($("version"), "v" + data.version, "");
+  } catch (error) {
+    chip($("health"), "health: " + error.message, "err");
+  }
+}
+
+async function loadConfig() {
+  const data = await api("/api/config");
+  state.config = data;
+  $("model").placeholder = data.model || "model";
+  $("base-url").placeholder = data.base_url || "OPENAI_BASE_URL";
+  $("max-steps").value = data.default_max_steps || 15;
+  chip($("guardrail"),
+    data.guardrail_active ? "белый список: " + data.allowed_packages.join(", ") : "белый список: все пакеты",
+    data.guardrail_active ? "ok" : "warn");
+  chip($("apikey"), data.has_api_key ? "API key: из окружения" : "API key: не задан", data.has_api_key ? "ok" : "warn");
+}
+
+async function loadDevices() {
+  const select = $("device");
+  const previous = state.device;
+  const preferred = (state.config && state.config.default_device) || "";
+  select.innerHTML = '<option value="">' + (preferred ? "авто (" + preferred + ")" : "авто") + "</option>";
+  let devices = [];
+  try {
+    const data = await api("/api/devices");
+    devices = (data.devices || []);
+  } catch (error) {
+    toast("устройства: " + error.message, "error");
+  }
+  for (const device of devices) {
+    const option = document.createElement("option");
+    option.value = device.serial;
+    option.textContent = device.serial + (device.ready ? "" : " (" + device.state + ")");
+    select.appendChild(option);
+  }
+  if (previous) select.value = previous;
+  if (!select.value && devices.length === 1) select.value = devices[0].serial;
+  // при нескольких устройствах предвыбираем то, что задал сервер (--device / ADB_MCP_DEVICE)
+  if (!select.value && preferred && devices.some((device) => device.serial === preferred)) {
+    select.value = preferred;
+  }
+  // устройств несколько, сервер устройство не задал: «авто» дал бы ambiguous_device
+  if (!select.value && devices.length > 1) {
+    select.querySelector('option[value=""]').textContent =
+      "авто — выбери устройство (подключено " + devices.length + ")";
+  }
+  state.device = select.value;
+}
+
+async function loadPackages() {
+  try {
+    let data = await api(deviceParam("/api/packages?third_party=true"));
+    let note = "сторонние";
+    if (data.guardrail_active && data.packages.length === 0) {
+      // белый список из системных пакетов (напр. com.android.*) не пересекается со
+      // сторонними: показываем установленные пакеты, которые guardrail всё равно пропускает
+      data = await api(deviceParam("/api/packages?third_party=false"));
+      note = "установленные";
+    }
+    const list = $("packages");
+    list.innerHTML = "";
+    const shown = data.packages.slice(0, 120); // datalist фильтруется по вводу, но и его не стоит раздувать
+    for (const name of shown) {
+      const option = document.createElement("option");
+      option.value = name;
+      list.appendChild(option);
+    }
+    let message = "пакетов в белом списке (" + note + "): " + data.packages.length;
+    if (shown.length < data.packages.length) message += ", показано " + shown.length;
+    if (data.hidden_by_guardrail) message += ", скрыто guardrail-ом: " + data.hidden_by_guardrail;
+    toast(message, data.packages.length ? "ok" : "error");
+  } catch (error) {
+    toast("пакеты: " + error.message, "error");
+  }
+}
+
+// ------------------------------------------------------------------- экран
+async function captureScreen() {
+  try {
+    const data = await api(deviceParam("/api/screen"), { method: "POST" });
+    state.screen = { w: data.source_size[0], h: data.source_size[1] };
+    const img = $("screen");
+    img.src = data.url;
+    $("tap-x").placeholder = "x ≤ " + (data.source_size[0] - 1);
+    $("tap-y").placeholder = "y ≤ " + (data.source_size[1] - 1);
+  } catch (error) {
+    chip($("health"), "скриншот: " + error.code, "warn");
+    toast("экран: " + error.message, "error");
+  }
+}
+
+$("screen").addEventListener("click", (event) => {
+  const img = $("screen");
+  if (!img.clientWidth || !img.clientHeight) return;
+  // Превью уменьшено сервером (max_height), поэтому масштаб берём из настоящих размеров
+  // экрана устройства: naturalWidth картинки — это ширина превью, а не экрана.
+  const screen = state.screen && state.screen.w && state.screen.h
+    ? state.screen
+    : { w: img.naturalWidth, h: img.naturalHeight };
+  const x = Math.round((event.offsetX / img.clientWidth) * screen.w);
+  const y = Math.round((event.offsetY / img.clientHeight) * screen.h);
+  $("tap-x").value = Math.max(0, Math.min(screen.w - 1, x));
+  $("tap-y").value = Math.max(0, Math.min(screen.h - 1, y));
+});
+
+async function runAction(path, body) {
+  try {
+    const data = await api(path, { method: "POST", body: body || {} });
+    const detail = data && data.data ? JSON.stringify(data.data.detail || data.data) : "";
+    toast((data && data.meta && data.meta.cache_invalidated ? "действие выполнено, индексы #N протухли" : "действие выполнено")
+      + (detail ? ": " + detail.slice(0, 160) : ""), "ok");
+    if (data && data.meta && data.meta.cache_invalidated) renderUiRows([]);
+    return data;
+  } catch (error) {
+    toast(error.message, "error");
+    return null;
+  }
+}
+
+$("btn-tap").onclick = () => {
+  const x = Number($("tap-x").value), y = Number($("tap-y").value);
+  if (!Number.isInteger(x) || !Number.isInteger(y)) return toast("укажите x и y целыми числами", "error");
+  runAction("/api/actions/tap", { device: state.device || null, x, y }).then(captureScreen);
+};
+
+$("keys").addEventListener("click", (event) => {
+  const key = event.target.dataset && event.target.dataset.key;
+  if (!key) return;
+  runAction("/api/actions/key", { device: state.device || null, key }).then(captureScreen);
+});
+
+$("swipes").addEventListener("click", (event) => {
+  const direction = event.target.dataset && event.target.dataset.swipe;
+  if (!direction) return;
+  const w = state.screen.w || 1080, h = state.screen.h || 1920;
+  const cx = Math.round(w / 2);
+  const geometry = {
+    up: [cx, Math.round(h * 0.65), cx, Math.round(h * 0.3)],
+    down: [cx, Math.round(h * 0.3), cx, Math.round(h * 0.65)],
+    left: [Math.round(w * 0.7), Math.round(h / 2), Math.round(w * 0.25), Math.round(h / 2)],
+    right: [Math.round(w * 0.25), Math.round(h / 2), Math.round(w * 0.7), Math.round(h / 2)],
+  }[direction];
+  runAction("/api/actions/swipe", {
+    device: state.device || null,
+    start_x: geometry[0], start_y: geometry[1], end_x: geometry[2], end_y: geometry[3], duration_ms: 300,
+  }).then(captureScreen);
+});
+
+$("btn-text").onclick = () => {
+  const text = $("text-input").value;
+  if (!text) return toast("введите текст", "error");
+  runAction("/api/actions/text", { device: state.device || null, text }).then(captureScreen);
+};
+
+$("btn-launch").onclick = () => {
+  const name = $("package").value.trim();
+  if (!name) return toast("укажите имя пакета", "error");
+  runAction("/api/actions/launch", { device: state.device || null, package_name: name }).then(captureScreen);
+};
+
+$("btn-stop").onclick = () => {
+  const name = $("package").value.trim();
+  if (!name) return toast("укажите имя пакета", "error");
+  runAction("/api/actions/stop", { device: state.device || null, package_name: name }).then(captureScreen);
+};
+
+// -------------------------------------------------------------- UI-дерево
+function renderUiRows(rows) {
+  const box = $("ui-rows");
+  box.innerHTML = "";
+  for (const row of rows) {
+    const line = document.createElement("div");
+    line.className = "ui-row";
+    const index = document.createElement("b");
+    index.textContent = "#" + row.index;
+    const code = document.createElement("code");
+    code.textContent = row.text.slice(0, 160);
+    const button = document.createElement("button");
+    button.textContent = "тап";
+    button.onclick = () => {
+      runAction("/api/actions/tap_element", { device: state.device || null, index: row.index }).then(captureScreen);
+    };
+    line.append(index, code, button);
+    box.appendChild(line);
+  }
+}
+
+async function refreshUi() {
+  try {
+    const data = await api(deviceParam("/api/ui?only_interactive=" + ($("interactive").checked ? "true" : "false")));
+    const text = data.text !== undefined ? data.text : JSON.stringify(data, null, 2);
+    const rows = [];
+    for (const line of text.split("\n")) {
+      const match = /^#(\d+)\s+\[/.exec(line);
+      if (match) rows.push({ index: Number(match[1]), text: line.trim() });
+    }
+    renderUiRows(rows);
+    const stat = /\# kept[^\n]*/.exec(text);
+    chip($("ui-stat"), stat ? stat[0].replace("# kept", "узлов") : rows.length + " узлов", rows.length ? "ok" : "warn");
+    $("ui-raw").textContent = text;
+    $("ui-raw").hidden = !rows.length;
+  } catch (error) {
+    chip($("ui-stat"), "ошибка", "err");
+    toast("UI-дерево: " + error.message, "error");
+  }
+}
+
+// -------------------------------------------------------------- QA-агент
+function setRunState(text, kind) {
+  chip($("run-state"), text, kind);
+}
+
+function addStep(step) {
+  if (state.seen.has(step.index)) return;
+  state.seen.add(step.index);
+  const box = document.createElement("div");
+  box.className = "step " + (step.kind === "message" ? "msg" : step.ok ? "" : "bad");
+  const head = document.createElement("div");
+  head.className = "head";
+  const idx = document.createElement("span");
+  idx.className = "idx";
+  idx.textContent = "#" + step.index;
+  const tool = document.createElement("span");
+  tool.className = "tool";
+  tool.textContent = step.kind === "message" ? "ответ модели" : (step.tool || "?") + (step.ok ? "" : " ✗");
+  head.append(idx, tool);
+  if (step.duration_ms) {
+    const time = document.createElement("span");
+    time.className = "muted";
+    time.textContent = step.duration_ms + " мс";
+    head.append(time);
+  }
+  box.appendChild(head);
+  const details = document.createElement("div");
+  if (step.kind === "message") {
+    details.className = "result";
+    details.textContent = step.assistant_text || "";
+  } else {
+    if (step.args && Object.keys(step.args).length) {
+      const args = document.createElement("div");
+      args.className = "args";
+      args.textContent = "args: " + JSON.stringify(step.args);
+      box.appendChild(args);
+    }
+    details.className = "result";
+    details.textContent = step.ok
+      ? String(step.summary || "").slice(0, 900)
+      : (step.error ? step.error.code + ": " + step.error.message : "ошибка");
+  }
+  box.appendChild(details);
+  if (step.screenshot && state.runId) {
+    const image = document.createElement("img");
+    image.src = "/api/runs/" + state.runId + "/screenshot/" + encodeURIComponent(step.screenshot);
+    image.alt = "screen " + step.index;
+    box.appendChild(image);
+  }
+  $("run-log").prepend(box);
+}
+
+function openRun(runId) {
+  if (state.source) state.source.close();
+  state.runId = runId;
+  state.seen = new Set();
+  $("run-log").innerHTML = "";
+  $("report-link").href = "/api/runs/" + encodeURIComponent(runId) + "/report";
+  $("report-link").hidden = false;
+  setRunState(runId, "");
+  $("btn-cancel").disabled = false;
+  const source = new EventSource("/api/runs/" + encodeURIComponent(runId) + "/events");
+  state.source = source;
+  source.addEventListener("status", (event) => {
+    const data = JSON.parse(event.data);
+    setRunState(data.state + " · " + (data.steps_used || 0) + "/" + (data.max_steps || "?"), "warn");
+  });
+  source.addEventListener("thinking", (event) => {
+    const data = JSON.parse(event.data);
+    const note = document.createElement("div");
+    note.className = "thinking";
+    note.textContent = "думаю над шагом " + data.step + "…";
+    note.dataset.thinking = "1";
+    $("run-log").prepend(note);
+  });
+  source.addEventListener("step", (event) => {
+    const data = JSON.parse(event.data);
+    const pending = $("run-log").querySelector('[data-thinking="1"]');
+    if (pending) pending.remove();
+    addStep(data.step);
+  });
+  source.addEventListener("log", (event) => {
+    const data = JSON.parse(event.data);
+    toast(data.text, data.level === "warn" ? "error" : "");
+  });
+  source.addEventListener("done", (event) => {
+    const data = JSON.parse(event.data);
+    const kind = data.state === "completed" && !data.error ? "ok" : data.state === "cancelled" ? "warn" : "err";
+    setRunState(data.state + " · шагов " + data.steps_used, kind);
+    if (data.error) toast(data.error.code + ": " + data.error.message + (data.error.hint ? " — " + data.error.hint : ""), "error");
+    $("btn-cancel").disabled = true;
+    source.close();
+    loadRuns();
+    captureScreen();
+  });
+  source.onerror = () => {
+    if (source.readyState === EventSource.CLOSED) return;
+    setRunState("поток событий прерван", "warn");
+  };
+}
+
+$("btn-run").onclick = async () => {
+  const scenario = $("scenario").value.trim();
+  if (!scenario) return toast("введите сценарий", "error");
+  const body = {
+    scenario,
+    device: state.device || null,
+    max_steps: Number($("max-steps").value) || 15,
+    vision: $("vision").checked,
+  };
+  if ($("model").value.trim()) body.model = $("model").value.trim();
+  if ($("base-url").value.trim()) body.base_url = $("base-url").value.trim();
+  if ($("api-key").value) body.api_key = $("api-key").value;  // ключ живёт только в этом запросе
+  $("btn-run").disabled = true;
+  try {
+    const record = await api("/api/runs", { method: "POST", body });
+    $("api-key").value = "";
+    openRun(record.run_id);
+    loadRuns();
+  } catch (error) {
+    toast("запуск: " + error.message, "error");
+  } finally {
+    $("btn-run").disabled = false;
+  }
+};
+
+$("btn-cancel").onclick = async () => {
+  if (!state.runId) return;
+  try {
+    await api("/api/runs/" + encodeURIComponent(state.runId) + "/cancel", { method: "POST" });
+    toast("прогон отменён", "ok");
+  } catch (error) {
+    toast("отмена: " + error.message, "error");
+  }
+};
+
+async function loadRuns() {
+  try {
+    const data = await api("/api/runs");
+    const body = $("runs").querySelector("tbody");
+    body.innerHTML = "";
+    for (const run of data.runs) {
+      const row = document.createElement("tr");
+      const cells = [
+        run.run_id,
+        run.state + (run.error ? " (" + run.error.code + ")" : ""),
+        (run.steps_used || 0) + "/" + (run.max_steps || "?") + (run.screenshot_count ? " · " + run.screenshot_count + "🖼" : ""),
+        (run.scenario || "").slice(0, 90),
+      ];
+      for (const value of cells) {
+        const cell = document.createElement("td");
+        cell.textContent = value;
+        row.appendChild(cell);
+      }
+      row.onclick = () => openRun(run.run_id);
+      body.appendChild(row);
+    }
+    if (!data.runs.length) {
+      const row = document.createElement("tr");
+      row.innerHTML = "<td colspan=4 class=muted>прогонов пока нет</td>";
+      body.appendChild(row);
+    }
+  } catch (error) {
+    toast("список прогонов: " + error.message, "error");
+  }
+}
+
+// ------------------------------------------------------------- инициализация
+$("device").onchange = () => { state.device = $("device").value; captureScreen(); refreshUi(); };
+$("btn-devices").onclick = loadDevices;
+$("btn-packages").onclick = loadPackages;
+$("btn-screen").onclick = captureScreen;
+$("btn-ui").onclick = refreshUi;
+$("interactive").onchange = refreshUi;
+$("btn-runs").onclick = loadRuns;
+$("auto-screen").onchange = (event) => {
+  if (state.autoTimer) { clearInterval(state.autoTimer); state.autoTimer = null; }
+  if (event.target.checked) state.autoTimer = setInterval(captureScreen, 2000);
+};
+
+(async function boot() {
+  await loadConfig().catch((error) => toast("config: " + error.message, "error"));
+  await loadHealth().catch(() => {});
+  await loadDevices();
+  await captureScreen();
+  await refreshUi();
+  await loadRuns();
+})();
+</script>
+</body>
+</html>

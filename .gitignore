@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+reports/
+qa_report.md
+qa_screenshots/
+check_server.py
+*.log
+
+# артефакты веб-студии: прогоны (<work_dir>/runs/) и кэш кадров экрана
+/runs/
+latest_*.jpg
+.web_run.log
+.env
+
+# исходная запись экрана телефона (в README попадать не должна, в README — video/agent_walkthrough.gif)
+video/*.mp4

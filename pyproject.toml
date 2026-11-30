@@ -1,0 +1,63 @@
+[project]
+name = "adb-mcp"
+version = "0.1.0"
+description = "Лёгкий MCP-сервер для управления Android-устройствами через ADB, оптимизированный под LLM-агентов"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "adb-mcp" }]
+dependencies = [
+    "mcp>=1.1.0,<3",  # 1.x FastMCP и 2.x MCPServer поддерживаются одинаково
+    "pillow>=11.0.0",
+    "pydantic>=2.9.0",
+]
+
+[project.optional-dependencies]
+qa = ["openai>=1.40.0"]
+# Веб-студия (adb-mcp-web). Базовый ``uv sync`` эти пакеты не тянет.
+web = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "openai>=1.50",
+]
+
+[project.scripts]
+adb-mcp = "adb_mcp.server:main"
+adb-mcp-web = "adb_mcp.web.app:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/adb_mcp"]
+# Статика веб-студии (HTML со встроенными CSS/JS) обязана попасть в wheel вместе с кодом.
+include = ["src/adb_mcp/web/static/*.html"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "ruff>=0.6.0",
+    # TestClient (FastAPI) работает поверх httpx
+    "httpx>=0.27",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+    "device: интеграционные тесты, требуют подключённое устройство или эмулятор",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "RUF"]
+# E501: строки с русским текстом длиннее 100 символов читаются лучше, чем с переносами.
+# RUF001-003: предупреждают о "похожих на латиницу" кириллических символах — текст проекта намеренно русский.
+ignore = ["E501", "RUF001", "RUF002", "RUF003"]
